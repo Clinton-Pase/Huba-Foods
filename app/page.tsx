@@ -9,6 +9,12 @@ import {
   ArrowRight,
 } from "lucide-react";
 
+import BottomNav, {
+  type NavItem,
+} from "@/components/BottomNav";
+
+import { useRouter } from "next/navigation";
+
 import Header from "@/components/Header";
 import CategoryNav, {
   type Category,
@@ -34,6 +40,7 @@ export default function Home() {
   const [filter, setFilter] = useState<Filter>("all");
   const [cart, setCart] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
+  const router = useRouter();
   const [selectedFood, setSelectedFood] =
     useState<FoodItem | null>(null);
 
@@ -112,6 +119,30 @@ export default function Home() {
     );
   }
 
+  function handleNavigation(item: NavItem) {
+  switch (item) {
+    case "menu":
+      setCategory("daily");
+      setFilter("all");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      break;
+
+    case "bulk":
+      setCategory("bulk");
+      setFilter("all");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      break;
+
+    case "bag":
+      setCartOpen(true);
+      break;
+
+    case "orders":
+      router.push("/order");
+      break;
+  }
+}
+
   return (
     <>
       <Header
@@ -127,8 +158,7 @@ export default function Home() {
         }}
       />
 
-      <main className="mx-auto max-w-[1240px] px-5 pb-32 lg:px-12">
-
+<main className="mx-auto max-w-[1240px] px-5 pb-44 lg:px-12">
         {/* Menu title */}
         <section className="pb-5 pt-8 text-center sm:pt-12">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
@@ -189,9 +219,17 @@ export default function Home() {
 
       </main>
 
+      {!cartOpen && !selectedFood && (
+  <BottomNav
+    active={category === "bulk" ? "bulk" : "menu"}
+    cartCount={cartCount}
+    onNavigate={handleNavigation}
+  />
+)}
+
       {/* Floating cart */}
       {cartCount > 0 && !cartOpen && !selectedFood && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-4">
+        <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-40 p-4">
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -334,6 +372,9 @@ export default function Home() {
           </aside>
         </div>
       )}
+      
     </>
+
+    
   );
 }

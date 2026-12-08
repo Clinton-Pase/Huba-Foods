@@ -4,8 +4,8 @@
   --font-sans: var(--font-bricolage), sans-serif;
 
   --color-background: #FDFDFC;
-  --color-foreground: #080808;
-  --color-primary: #F5A400;
+
+  
   --color-accent: #DC0815;
   --color-muted: #F5F1E8;
   --color-surface: #FFFFFF;
@@ -13,7 +13,7 @@
 
 @layer base {
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background  font-sans;
   }
 
   button {

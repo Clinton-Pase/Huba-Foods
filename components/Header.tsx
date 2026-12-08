@@ -14,13 +14,13 @@ export default function Header({
   onCartClick,
 }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-50 bg-background">
+    <header className="sticky cursor-pointer top-0 z-50 bg-white">
       <div className="mx-auto grid h-24 max-w-[1440px] grid-cols-3 items-center px-5 lg:px-16">
 
         {/* Location */}
-        <div className="flex items-center gap-1.5 text-xs font-medium sm:text-sm">
+        <div className="flex items-center gap-1.5  text-xs font-medium sm:text-sm">
           <MapPin size={16} />
-          <span>Lagos, NG</span>
+          <span className="text-black">Lagos, NG</span>
         </div>
 
         {/* Logo */}
@@ -36,17 +36,17 @@ export default function Header({
         </Link>
 
         {/* Shopping bag */}
-        <div className="flex justify-end">
+        <div className="flex justify-end font-black">
           <button
             type="button"
             onClick={onCartClick}
             aria-label={`Shopping bag, ${cartCount} items`}
-            className="relative p-2"
+            className="relative  p-2"
           >
             <ShoppingBag size={27} strokeWidth={1.5} />
 
             {cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-accent text-xs font-semibold text-white">
+              <span className="absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-white">
                 {cartCount}
               </span>
             )}

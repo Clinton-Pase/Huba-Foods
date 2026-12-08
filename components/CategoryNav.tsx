@@ -13,7 +13,7 @@ export const categories = [
   { id: "rice", name: "Rice", icon: Utensils },
   { id: "oriental", name: "Oriental", icon: Soup },
   { id: "soups", name: "Soups", icon: CookingPot },
-  { id: "bulk", name: "Bulk", icon: Package },
+   { id: "custom", name: "Custom order", icon: Package },
 ] as const;
 
 export type Category = (typeof categories)[number]["id"];
@@ -30,9 +30,9 @@ export default function CategoryNav({
   return (
     <nav
       aria-label="Food categories"
-      className="bg-primary"
+      className="bg-black"
     >
-      <div className="mx-auto grid max-w-2xl grid-cols-5 px-2">
+      <div className="mx-auto grid max-w-2xl text-white grid-cols-5 px-2">
         {categories.map((category) => {
           const Icon = category.icon;
 
@@ -55,7 +55,7 @@ export default function CategoryNav({
               </span>
 
               {active === category.id && (
-                <span className="absolute bottom-1 h-[3px] w-6 rounded-full bg-white" />
+                <span className="absolute bottom-1 h-[3px] w-6 rounded-full bg-red-700" />
               )}
             </button>
           );
