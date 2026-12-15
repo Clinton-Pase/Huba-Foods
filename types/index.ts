@@ -18,3 +18,45 @@ export interface FoodItem {
 export interface CartItem extends FoodItem {
   quantity: number;
 }
+
+export type FulfilmentMethod = "delivery" | "pickup";
+
+export interface CheckoutDetails {
+  fullName: string;
+  phone: string;
+  fulfilment: FulfilmentMethod;
+  address: string;
+  deliveryDate: string;
+  notes: string;
+}
+
+export interface CheckoutSession extends CheckoutDetails {
+  items: CartItem[];
+  subtotal: number;
+  requiresConfirmation: boolean;
+}
+
+export type PaymentStatus =
+  | "unpaid"
+  | "pending_verification"
+  | "paid";
+
+export type OrderStatus =
+  | "awaiting_confirmation"
+  | "awaiting_payment"
+  | "payment_under_review"
+  | "confirmed"
+  | "preparing"
+  | "ready_for_pickup"
+  | "out_for_delivery"
+  | "completed"
+  | "cancelled";
+
+export interface Order extends CheckoutSession {
+  id: string;
+  reference: string;
+  senderName: string;
+  paymentStatus: PaymentStatus;
+  status: OrderStatus;
+  createdAt: string;
+}
