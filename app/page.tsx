@@ -18,7 +18,6 @@ import FoodCard from "@/components/FoodCard";
 import FoodDetails from "@/components/FoodDetails";
 
 import { useCart } from "@/context/CartContext";
-import { menu } from "@/data/menu";
 import type { FoodItem } from "@/types";
 
 type Filter = "all" | "local" | "oriental";
@@ -28,11 +27,76 @@ const categoryTitles: Record<Category, string> = {
   rice: "Rice dishes",
   oriental: "Oriental dishes",
   soups: "Our soups",
-  bulk: "Bulk orders",
+  custom: "Custom orders",
 };
 
 export default function Home() {
   const router = useRouter();
+  const [menu, setMenu] = useState<FoodItem[]>([]);
+const [loading, setLoading] = useState(true);
+const [menuError, setMenuError] = useState("");
+
+useEffect(() => {
+  const controller = new AbortController();
+  let active = true;
+
+  const timeout = setTimeout(() => {
+    controller.abort();
+  }, 60000);
+
+  async function loadProducts() {
+    try {
+      setLoading(true);
+      setMenuError("");
+
+      const response = await fetch("/api/products", {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        throw new Error(`API error: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data.products)) {
+        throw new Error("Invalid products response");
+      }
+
+      if (active) {
+        setMenu(data.products);
+        console.log("Menu loaded:", data.products.length);
+      }
+
+    } catch (error) {
+      if (!active) return;
+
+      console.error("Menu loading failed:", error);
+
+      setMenuError(
+        "Unable to load the menu. Please try again."
+      );
+
+    } finally {
+      clearTimeout(timeout);
+
+      if (active) {
+        setLoading(false);
+      }
+    }
+  }
+
+  loadProducts();
+
+  return () => {
+    active = false;
+    clearTimeout(timeout);
+    controller.abort();
+  };
+}, []);
+
+
 
   const {
     cartCount,
@@ -58,7 +122,7 @@ export default function Home() {
     );
 
     if (params.get("category") === "bulk") {
-      setCategory("bulk");
+      setCategory("custom");
     }
 
     if (params.get("bag") === "open") {
@@ -99,51 +163,54 @@ export default function Home() {
     };
   }, [selectedFood]);
 
-  const filteredMenu = menu.filter((food) => {
-    const matchesCategory =
-      category === "daily" || category === "bulk"
-        ? food.category === category
+const filteredMenu = menu.filter((food) => {
+  const matchesCategory =
+    category === "daily"
+      ? food.category === "daily"
+      : category === "custom"
+        ? food.category === "bulk"
         : food.tags.includes(category);
 
-    const matchesFilter =
-      filter === "all" || food.cuisine === filter;
+  const matchesFilter =
+    filter === "all" || food.cuisine === filter;
 
-    return matchesCategory && matchesFilter;
-  });
+  return matchesCategory && matchesFilter;
+});
 
-  function handleNavigation(item: NavItem) {
-    switch (item) {
-      case "menu":
-        setCategory("daily");
-        setFilter("all");
+function handleNavigation(item: NavItem) {
+  switch (item) {
+    case "menu":
+      setCategory("daily");
+      setFilter("all");
 
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
-        });
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
 
-        break;
+      break;
 
-      case "bulk":
-        setCategory("bulk");
-        setFilter("all");
+    case "bulk":
+      setCategory("custom");
+      setFilter("all");
 
-        window.scrollTo({
-          top: 0,
-          behavior: "smooth",
-        });
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
 
-        break;
+      break;
 
-      case "bag":
-        setCartOpen(true);
-        break;
+    case "bag":
+      setCartOpen(true);
+      break;
 
-      case "orders":
-        router.push("/order");
-        break;
-    }
+    case "orders":
+      router.push("/order");
+      break;
   }
+}
+
 
   return (
     <>
@@ -199,16 +266,75 @@ export default function Home() {
         </div>
 
         {/* Food catalogue */}
-        <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
-          {filteredMenu.map((food) => (
-            <FoodCard
-              key={food.id}
-              food={food}
-              onAdd={addToCart}
-              onSelect={setSelectedFood}
-            />
-          ))}
-        </section>
+     {/* Food catalogue */}
+
+{loading ? (
+  <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
+
+    {Array.from({ length: 4 }).map((_, index) => (
+      <div
+        key={index}
+        className="animate-pulse"
+      >
+        <div className="aspect-square rounded-lg bg-black/5" />
+
+        <div className="mt-4 h-5 w-3/4 rounded bg-black/10" />
+
+        <div className="mt-3 h-3 w-full rounded bg-black/5" />
+
+        <div className="mt-2 h-3 w-1/2 rounded bg-black/5" />
+
+        <div className="mt-4 size-9 rounded-full bg-black/5" />
+      </div>
+    ))}
+
+  </section>
+) : menuError ? (
+  <section className="py-20 text-center">
+
+    <h2 className="text-xl font-semibold">
+      Something went wrong.
+    </h2>
+
+    <p className="mt-3 text-sm text-black/50">
+      {menuError}
+    </p>
+
+    <button
+      type="button"
+      onClick={() => window.location.reload()}
+      className="mt-6 rounded-full bg-primary px-7 py-3 text-sm font-semibold"
+    >
+      Try again
+    </button>
+
+  </section>
+) : filteredMenu.length === 0 ? (
+  <div className="py-20 text-center">
+
+    <p className="text-lg font-semibold">
+      Nothing on this menu yet.
+    </p>
+
+    <p className="mt-2 text-sm text-black/50">
+      Explore another category.
+    </p>
+
+  </div>
+) : (
+  <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+
+    {filteredMenu.map((food) => (
+      <FoodCard
+        key={food.id}
+        food={food}
+        onAdd={addToCart}
+        onSelect={setSelectedFood}
+      />
+    ))}
+
+  </section>
+)}
 
         {/* Empty category */}
         {filteredMenu.length === 0 && (
@@ -229,7 +355,7 @@ export default function Home() {
       {!cartOpen && !selectedFood && (
         <BottomNav
           active={
-            category === "bulk" ? "bulk" : "menu"
+            category === "custom" ? "bulk" : "menu"
           }
           cartCount={cartCount}
           onNavigate={handleNavigation}

@@ -18,10 +18,7 @@ import Header from "@/components/Header";
 import { useCart } from "@/context/CartContext";
 import { business } from "@/data/business";
 
-import {
-  saveOrder,
-  generateOrderReference,
-} from "@/lib/orders";
+import { saveOrder } from "@/lib/orders";
 
 import type {
   CheckoutSession,
@@ -90,71 +87,107 @@ export default function PaymentPage() {
     }
   }
 
-  function submitOrder() {
-    if (!checkout || submissionLock.current) return;
+async function submitOrder() {
+  if (!checkout || submissionLock.current) return;
 
-    if (
-      !checkout.requiresConfirmation &&
-      (!senderName.trim() || !bankConfigured)
-    ) {
-      setError(
-        "Please complete the payment details."
+  if (
+    !checkout.requiresConfirmation &&
+    (!senderName.trim() || !bankConfigured)
+  ) {
+    setError("Please complete the payment details.");
+    return;
+  }
+
+  submissionLock.current = true;
+  setSubmitting(true);
+  setError("");
+
+  try {
+    let requestId = sessionStorage.getItem(
+      "koba-krave-request-id"
+    );
+
+    if (!requestId) {
+      requestId = crypto.randomUUID();
+
+      sessionStorage.setItem(
+        "koba-krave-request-id",
+        requestId
       );
-      return;
     }
 
-    submissionLock.current = true;
-    setSubmitting(true);
-    setError("");
+    const response = await fetch("/api/orders", {
+      method: "POST",
 
-    try {
-      const id = crypto.randomUUID();
+      headers: {
+        "Content-Type": "application/json",
+      },
 
-      const order: Order = {
-        ...checkout,
+      body: JSON.stringify({
+        requestId,
 
-        id,
-        reference: generateOrderReference(id),
+        fullName: checkout.fullName,
+        phone: checkout.phone,
+        fulfilment: checkout.fulfilment,
+        address: checkout.address,
+        deliveryDate: checkout.deliveryDate,
+        notes: checkout.notes,
 
         senderName: checkout.requiresConfirmation
           ? ""
           : senderName.trim(),
 
-        paymentStatus: checkout.requiresConfirmation
-          ? "unpaid"
-          : "pending_verification",
+        items: checkout.items.map((item) => ({
+          id: item.id,
+          quantity: item.quantity,
+          price: item.price,
+        })),
+      }),
+    });
 
-        status: checkout.requiresConfirmation
-          ? "awaiting_confirmation"
-          : "payment_under_review",
+    const data = await response.json();
 
-        createdAt: new Date().toISOString(),
-      };
-
-      saveOrder(order);
-
-      sessionStorage.setItem(
-        "koba-krave-latest-order",
-        order.id
+    if (!response.ok) {
+      throw new Error(
+        data.message || "Unable to submit order."
       );
-
-      sessionStorage.removeItem(
-        "koba-krave-checkout"
-      );
-
-      clearCart();
-      setCartOpen(false);
-
-      router.replace("/checkout/success");
-    } catch {
-      setError(
-        "Unable to save your order. Please try again."
-      );
-
-      submissionLock.current = false;
-      setSubmitting(false);
     }
+
+    const order: Order = data.order;
+
+    // Keep a local copy for our existing history interface.
+
+    saveOrder(order);
+
+    sessionStorage.setItem(
+      "koba-krave-latest-order",
+      order.id
+    );
+
+    sessionStorage.removeItem(
+      "koba-krave-checkout"
+    );
+
+    sessionStorage.removeItem(
+      "koba-krave-request-id"
+    );
+
+    clearCart();
+    setCartOpen(false);
+
+    router.replace("/checkout/success");
+
+  } catch (error) {
+    setError(
+      error instanceof Error
+        ? error.message
+        : "Unable to submit your order."
+    );
+
+    submissionLock.current = false;
+    setSubmitting(false);
   }
+}
 
   return (
     <>
