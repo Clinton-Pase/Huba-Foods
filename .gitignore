@@ -41,3 +41,5 @@ yarn-error.log*
 next-env.d.ts
 
 .env
+*firebase-adminsdk*.json
+hunga-krave-firebase-adminsdk-fbsvc-07de3a41e9.json
