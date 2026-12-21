@@ -13,11 +13,8 @@ import {
 } from "lucide-react";
 
 import type { Order, OrderStatus } from "@/types";
+import LiveOrderStatus from "@/components/LiveOrderStatus";
 
-import {
-  statusLabels,
-  getStatusStyle,
-} from "@/components/OrderCard";
 
 interface OrderDetailsProps {
   order: Order;
@@ -126,25 +123,25 @@ export default function OrderDetails({
 
         {/* Order reference */}
 
-        <section className="mt-7 rounded-2xl bg-primary p-6">
+ {/* Order reference */}
 
-          <p className="text-xs uppercase tracking-widest text-black/60">
-            Order reference
-          </p>
+<section className="mt-7 rounded-2xl bg-primary p-6">
 
-          <h2 className="mt-2 text-3xl font-extrabold">
-            {order.reference}
-          </h2>
+  <p className="text-xs uppercase tracking-widest text-black/60">
+    Order reference
+  </p>
 
-          <span
-            className={`mt-4 inline-block rounded-full px-3 py-2 text-xs font-medium ${getStatusStyle(
-              order.status
-            )} bg-white/90`}
-          >
-            {statusLabels[order.status]}
-          </span>
+  <h2 className="mt-2 text-3xl font-extrabold">
+    {order.reference}
+  </h2>
 
-        </section>
+</section>
+
+{/* Live order status */}
+
+<section className="mt-4">
+  <LiveOrderStatus status={order.status} />
+</section>
 
         {/* Order progress */}
 
