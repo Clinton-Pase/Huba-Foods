@@ -59,4 +59,9 @@ export interface Order extends CheckoutSession {
   paymentStatus: PaymentStatus;
   status: OrderStatus;
   createdAt: string;
+  deliveryFee?: number;
+totalPayable?: number;
+updatedAt?: string;
+updatedBy?: string;
+paymentVerifiedAt?: string;
 }
