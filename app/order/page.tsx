@@ -14,7 +14,7 @@ import OrderCard from "@/components/OrderCard";
 import OrderDetails from "@/components/OrderDetails";
 
 import { useCart } from "@/context/CartContext";
-import { getOrders } from "@/lib/orders";
+import { getOrders, saveOrder } from "@/lib/orders";
 
 import type { Order } from "@/types";
 
@@ -25,6 +25,14 @@ const filters = [
   { id: "active", label: "Active" },
   { id: "completed", label: "Completed" },
 ] as const;
+
+function sortOrders(orders: Order[]) {
+  return [...orders].sort(
+    (a, b) =>
+      new Date(b.createdAt).getTime() -
+      new Date(a.createdAt).getTime()
+  );
+}
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -37,6 +45,7 @@ export default function OrdersPage() {
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
+  const [syncError, setSyncError] = useState(false);
 
   const [filter, setFilter] =
     useState<OrderFilter>("all");
@@ -44,18 +53,174 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] =
     useState<Order | null>(null);
 
+  // Synchronize orders with Firestore
+
   useEffect(() => {
+    let active = true;
+    let syncing = false;
+
+    const controller = new AbortController();
+
     function refreshOrders() {
-      setOrders(getOrders());
+      if (!active) return;
+
+      setOrders(sortOrders(getOrders()));
+    }
+
+    async function syncOrders() {
+      if (
+        !active ||
+        syncing ||
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+
+      syncing = true;
+
+      const activeOrders = getOrders().filter(
+        (order) =>
+          order.status !== "completed" &&
+          order.status !== "cancelled"
+      );
+
+      try {
+        const results = await Promise.allSettled(
+          activeOrders.map(async (localOrder) => {
+
+            const response = await fetch(
+              "/api/orders/track",
+              {
+                method: "POST",
+
+                headers: {
+                  "Content-Type": "application/json",
+                },
+
+                body: JSON.stringify({
+                  orderId: localOrder.id,
+                }),
+
+                signal: AbortSignal.any([
+                  controller.signal,
+                  AbortSignal.timeout(20000),
+                ]),
+              }
+            );
+
+            if (!response.ok) {
+              throw new Error("Unable to refresh order.");
+            }
+
+            const data = await response.json();
+
+            if (!active) return;
+
+            const latestLocalOrder =
+              getOrders().find(
+                (item) => item.id === localOrder.id
+              ) ?? localOrder;
+
+            const incomingTime =
+              data.order.updatedAt ??
+              data.order.createdAt;
+
+            if (
+              latestLocalOrder.updatedAt &&
+              incomingTime &&
+              latestLocalOrder.updatedAt > incomingTime
+            ) {
+              return;
+            }
+
+            const updatedOrder: Order = {
+              ...latestLocalOrder,
+
+              status: data.order.status,
+
+              paymentStatus:
+                data.order.paymentStatus,
+
+              subtotal: data.order.subtotal,
+
+              deliveryDate:
+                data.order.deliveryDate,
+
+              requiresConfirmation:
+                data.order.requiresConfirmation,
+
+              deliveryFee:
+                data.order.deliveryFee ?? undefined,
+
+              totalPayable:
+                data.order.totalPayable ?? undefined,
+
+              updatedAt: incomingTime,
+            };
+
+            saveOrder(updatedOrder);
+
+          })
+        );
+
+        if (!active) return;
+
+        setSyncError(
+          results.some(
+            (result) => result.status === "rejected"
+          )
+        );
+
+        refreshOrders();
+
+      } catch (error) {
+        if (!active) return;
+
+        console.error("Order sync failed:", error);
+        setSyncError(true);
+
+      } finally {
+        syncing = false;
+      }
+    }
+
+    function handleFocus() {
+      refreshOrders();
+      void syncOrders();
     }
 
     refreshOrders();
     setLoading(false);
 
-    window.addEventListener("storage", refreshOrders);
-    window.addEventListener("focus", refreshOrders);
+    void syncOrders();
+
+    const interval = setInterval(
+      syncOrders,
+      30000
+    );
+
+    window.addEventListener(
+      "storage",
+      refreshOrders
+    );
+
+    window.addEventListener(
+      "focus",
+      handleFocus
+    );
+
+    document.addEventListener(
+      "visibilitychange",
+      handleFocus
+    );
 
     return () => {
+      active = false;
+
+      controller.abort();
+
+      clearInterval(interval);
+
       window.removeEventListener(
         "storage",
         refreshOrders
@@ -63,10 +228,17 @@ export default function OrdersPage() {
 
       window.removeEventListener(
         "focus",
-        refreshOrders
+        handleFocus
+      );
+
+      document.removeEventListener(
+        "visibilitychange",
+        handleFocus
       );
     };
   }, []);
+
+  // Filter orders
 
   const filteredOrders = orders.filter((order) => {
     if (filter === "completed") {
@@ -82,6 +254,36 @@ export default function OrdersPage() {
 
     return true;
   });
+
+  // Update an order after payment submission
+
+  function handleOrderUpdated(updatedOrder: Order) {
+    try {
+      saveOrder(updatedOrder);
+    } catch (error) {
+      console.error(
+        "Unable to save local order",
+        error
+      );
+    }
+
+    setOrders((previous) =>
+      sortOrders([
+        updatedOrder,
+        ...previous.filter(
+          (item) => item.id !== updatedOrder.id
+        ),
+      ])
+    );
+
+    setSelectedOrder((previous) =>
+      previous?.id === updatedOrder.id
+        ? updatedOrder
+        : previous
+    );
+  }
+
+  // Navigation
 
   function handleNavigation(item: NavItem) {
     switch (item) {
@@ -132,6 +334,18 @@ export default function OrdersPage() {
 
         </header>
 
+        {/* Synchronization notice */}
+
+        {syncError && (
+          <div
+            role="status"
+            className="mb-5 rounded-xl bg-amber-50 p-4 text-xs text-amber-800"
+          >
+            Unable to refresh some orders.
+            Showing your last saved information.
+          </div>
+        )}
+
         {/* Filters */}
 
         <nav
@@ -160,9 +374,11 @@ export default function OrdersPage() {
         {/* Loading state */}
 
         {loading ? (
+
           <p className="py-20 text-center text-sm text-black/50">
             Loading your orders...
           </p>
+
         ) : filteredOrders.length === 0 ? (
 
           /* Empty state */
@@ -236,12 +452,18 @@ export default function OrdersPage() {
 
       {selectedOrder && (
         <OrderDetails
+          key={selectedOrder.id}
+
           order={
             orders.find(
-              (order) => order.id === selectedOrder.id
+              (order) =>
+                order.id === selectedOrder.id
             ) ?? selectedOrder
           }
+
           onClose={() => setSelectedOrder(null)}
+
+          onUpdated={handleOrderUpdated}
         />
       )}
 

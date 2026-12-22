@@ -56,6 +56,10 @@ export async function POST(request: Request) {
           deliveryDate: order.deliveryDate,
           requiresConfirmation: order.requiresConfirmation,
           createdAt: order.createdAt,
+
+          deliveryFee: order.deliveryFee ?? null,
+          totalPayable: order.totalPayable ?? null,
+          updatedAt: order.updatedAt ?? order.createdAt,
         },
       },
       {
@@ -66,7 +70,7 @@ export async function POST(request: Request) {
     );
 
   } catch (error) {
-    console.error("[Tracking] Failed:", error);
+    console.error("[Tracking]", error);
 
     return NextResponse.json(
       {

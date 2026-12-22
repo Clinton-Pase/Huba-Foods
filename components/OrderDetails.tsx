@@ -13,12 +13,14 @@ import {
 } from "lucide-react";
 
 import type { Order, OrderStatus } from "@/types";
-import LiveOrderStatus from "@/components/LiveOrderStatus";
 
+import LiveOrderStatus from "@/components/LiveOrderStatus";
+import OrderPayment from "@/components/OrderPayment";
 
 interface OrderDetailsProps {
   order: Order;
   onClose: () => void;
+  onUpdated: (order: Order) => void;
 }
 
 const statusProgress: Record<OrderStatus, number> = {
@@ -36,7 +38,9 @@ const statusProgress: Record<OrderStatus, number> = {
 export default function OrderDetails({
   order,
   onClose,
+  onUpdated,
 }: OrderDetailsProps) {
+
   const currentStep = statusProgress[order.status];
 
   const steps = [
@@ -46,7 +50,10 @@ export default function OrderDetails({
     },
     {
       title: "Order and payment review",
-      description: "Order details and payment are being reviewed.",
+      description:
+        order.status === "awaiting_payment"
+          ? "Your order is awaiting payment."
+          : "Order details and payment are being reviewed.",
     },
     {
       title: "Order confirmed",
@@ -84,7 +91,10 @@ export default function OrderDetails({
       }
     }
 
-    document.addEventListener("keydown", handleEscape);
+    document.addEventListener(
+      "keydown",
+      handleEscape
+    );
 
     return () => {
       document.body.style.overflow = previous;
@@ -123,25 +133,33 @@ export default function OrderDetails({
 
         {/* Order reference */}
 
- {/* Order reference */}
+        <section className="mt-7 rounded-2xl bg-primary p-6">
 
-<section className="mt-7 rounded-2xl bg-primary p-6">
+          <p className="text-xs uppercase tracking-widest text-black/60">
+            Order reference
+          </p>
 
-  <p className="text-xs uppercase tracking-widest text-black/60">
-    Order reference
-  </p>
+          <h2 className="mt-2 break-words text-3xl font-extrabold">
+            {order.reference}
+          </h2>
 
-  <h2 className="mt-2 text-3xl font-extrabold">
-    {order.reference}
-  </h2>
+        </section>
 
-</section>
+        {/* Live status */}
 
-{/* Live order status */}
+        <section className="mt-4">
+          <LiveOrderStatus status={order.status} />
+        </section>
 
-<section className="mt-4">
-  <LiveOrderStatus status={order.status} />
-</section>
+        {/* Customer payment */}
+
+        {order.status === "awaiting_payment" && (
+          <OrderPayment
+            key={order.id}
+            order={order}
+            onUpdated={onUpdated}
+          />
+        )}
 
         {/* Order progress */}
 
@@ -152,6 +170,7 @@ export default function OrderDetails({
           </h2>
 
           {order.status === "cancelled" ? (
+
             <div className="flex items-center gap-3 rounded-xl bg-red-50 p-4 text-red-700">
 
               <XCircle size={24} />
@@ -161,11 +180,12 @@ export default function OrderDetails({
               </p>
 
             </div>
+
           ) : (
 
             <div>
-
               {steps.map((step, index) => {
+
                 const completed =
                   index < currentStep ||
                   order.status === "completed";
@@ -233,13 +253,13 @@ export default function OrderDetails({
                   </div>
                 );
               })}
-
             </div>
+
           )}
 
         </section>
 
-        {/* Ordered items */}
+        {/* Ordered meals */}
 
         <section className="mt-5 border-t border-black/10 pt-7">
 
@@ -272,7 +292,7 @@ export default function OrderDetails({
             </div>
           ))}
 
-          <div className="mt-5 flex justify-between text-xl font-bold">
+          <div className="mt-5 flex justify-between font-semibold">
 
             <span>Food subtotal</span>
 
@@ -281,6 +301,32 @@ export default function OrderDetails({
             </span>
 
           </div>
+
+          {order.totalPayable != null && (
+            <div className="mt-4 space-y-3 border-t border-black/10 pt-4">
+
+              <div className="flex justify-between text-sm">
+
+                <span>Delivery fee</span>
+
+                <span>
+                  ₦{(order.deliveryFee ?? 0).toLocaleString("en-NG")}
+                </span>
+
+              </div>
+
+              <div className="flex justify-between text-xl font-bold">
+
+                <span>Total payable</span>
+
+                <span>
+                  ₦{order.totalPayable.toLocaleString("en-NG")}
+                </span>
+
+              </div>
+
+            </div>
+          )}
 
         </section>
 
@@ -326,8 +372,8 @@ export default function OrderDetails({
 
           {order.requiresConfirmation && (
             <p className="mt-3 text-xs leading-relaxed text-black/50">
-              The final payable amount is subject to order
-              confirmation and any applicable delivery charges.
+              The final payable amount is subject to
+              order confirmation and applicable delivery charges.
             </p>
           )}
 
@@ -359,7 +405,7 @@ export default function OrderDetails({
 
           <div className="flex items-start gap-3">
 
-            <MapPin size={21} />
+            <MapPin size={21} className="shrink-0" />
 
             <div>
               <p className="text-sm font-semibold capitalize">
