@@ -18,6 +18,7 @@ import BottomNav, {
 import FoodCard from "@/components/FoodCard";
 import FoodDetails from "@/components/FoodDetails";
 
+
 import { useCart } from "@/context/CartContext";
 import type { FoodItem } from "@/types";
 
@@ -42,6 +43,55 @@ const orderingEnabled =
   const [menu, setMenu] = useState<FoodItem[]>([]);
 const [loading, setLoading] = useState(true);
 const [menuError, setMenuError] = useState("");
+
+const [validOrderingLink, setValidOrderingLink] = useState(false);
+const [checkingOrderingLink, setCheckingOrderingLink] = useState(true);
+
+useEffect(() => {
+  let active = true;
+
+  async function validateOrderingAccess() {
+    const token = sessionStorage.getItem(
+      "koba-krave-ordering-token"
+    );
+
+    if (!token) {
+      if (active) {
+        setValidOrderingLink(false);
+        setCheckingOrderingLink(false);
+      }
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `/api/ordering-link/validate?token=${encodeURIComponent(token)}`,
+        { cache: "no-store" }
+      );
+
+      const data = await response.json();
+
+      if (!active) return;
+
+      if (data.valid === true) {
+        setValidOrderingLink(true);
+      } else {
+        sessionStorage.removeItem("koba-krave-ordering-token");
+        setValidOrderingLink(false);
+      }
+    } catch {
+      if (active) setValidOrderingLink(false);
+    } finally {
+      if (active) setCheckingOrderingLink(false);
+    }
+  }
+
+  void validateOrderingAccess();
+
+  return () => {
+    active = false;
+  };
+}, []);
 
 useEffect(() => {
   const controller = new AbortController();
@@ -218,6 +268,27 @@ function handleNavigation(item: NavItem) {
   }
 }
 
+if (checkingOrderingLink) {
+  return (
+    <main className="flex min-h-dvh items-center justify-center">
+      <div className="size-9 animate-spin rounded-full border-2 border-black/10 border-t-primary" />
+    </main>
+  );
+}
+
+if (!validOrderingLink) {
+  return (
+    <main className="flex min-h-dvh items-center justify-center px-6 text-center">
+      <div>
+        <h1 className="text-3xl font-bold">Welcome to Koba Krave</h1>
+        <p className="mt-3 text-black/55">
+          Please use the customer ordering link shared by Koba Krave to place an order.
+        </p>
+      </div>
+    </main>
+  );
+}
+
 
   return (
     <>
@@ -348,7 +419,7 @@ function handleNavigation(item: NavItem) {
         food={food}
         onAdd={addToCart}
         onSelect={setSelectedFood}
-        orderingEnabled={orderingEnabled}
+      orderingEnabled={orderingEnabled && validOrderingLink && !checkingOrderingLink}
       />
     ))}
 
@@ -415,7 +486,7 @@ function handleNavigation(item: NavItem) {
           key={selectedFood.id}
           food={selectedFood}
           onClose={() => setSelectedFood(null)}
-          orderingEnabled={orderingEnabled}
+          orderingEnabled={orderingEnabled && validOrderingLink && !checkingOrderingLink}
           onAdd={addToCart}
         />
       )}

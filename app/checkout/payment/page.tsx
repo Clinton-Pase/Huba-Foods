@@ -34,8 +34,9 @@ export default function PaymentPage() {
     clearCart,
   } = useCart();
 
-  const [checkout, setCheckout] =
-    useState<CheckoutSession | null>(null);
+const [checkout, setCheckout] = useState<
+  (CheckoutSession & { orderingToken: string }) | null
+>(null);
 
   const [loading, setLoading] = useState(true);
   const [senderName, setSenderName] = useState("");
@@ -133,6 +134,7 @@ async function submitOrder() {
         address: checkout.address,
         deliveryDate: checkout.deliveryDate,
         notes: checkout.notes,
+        orderingToken: checkout.orderingToken,
 
         senderName: checkout.requiresConfirmation
           ? ""

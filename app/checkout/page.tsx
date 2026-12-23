@@ -121,6 +121,15 @@ useEffect(() => {
       return;
     }
 
+    const orderingToken = sessionStorage.getItem(
+  "koba-krave-ordering-token"
+);
+
+if (!orderingToken) {
+  setError("Please open Koba Krave using the ordering link shared with you.");
+  return;
+}
+
     const checkoutData = {
       ...details,
       fullName: details.fullName.trim(),
@@ -134,6 +143,7 @@ useEffect(() => {
       subtotal: cartTotal,
       requiresConfirmation:
         details.fulfilment === "delivery" || hasBulk,
+        orderingToken,
     };
 
     try {

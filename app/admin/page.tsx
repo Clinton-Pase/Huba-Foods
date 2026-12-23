@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
-
+import OrderingLinkManager from "@/components/admin/OrderingLinkManager";
 import DashboardStats from "@/components/admin/DashboardStats";
 
 import RecentOrders, {
@@ -385,6 +385,8 @@ export default function AdminPage() {
           preparingOrders={preparingOrders}
           revenue={revenue}
         />
+
+<OrderingLinkManager />
 
         <p className="text-xs text-black/50">
           Figures are based on the latest 50 orders.

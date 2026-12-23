@@ -1,12 +1,9 @@
-
+import { createHash } from "node:crypto";
 import "server-only";
-
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-
 import { adminDb } from "@/lib/firebase-admin";
 import { business } from "@/data/business";
-
 import type {
   Order,
   CartItem,
@@ -14,6 +11,7 @@ import type {
 } from "@/types";
 
 export const orderSchema = z.object({
+  orderingToken: z.string().min(40).max(100),
   requestId: z.uuid(),
   fullName: z.string().trim().min(2).max(100),
   phone: z.string().regex(/^(?:\+234|234|0)[789][01]\d{8}$/),
@@ -89,6 +87,8 @@ export async function createOrder(input: OrderInput): Promise<Order> {
     throw new OrderError("Please provide a delivery address.");
   }
 
+
+
   const ids = input.items.map((item) => item.id);
 
   if (new Set(ids).size !== ids.length) {
@@ -122,6 +122,28 @@ if (orderingEnabled !== true) {
   throw new OrderError(
     "Online ordering is currently closed. Please check back later.",
     503
+  );
+}
+
+const orderingLinkRef = adminDb
+  .collection("settings")
+  .doc("orderingLink");
+
+const orderingLinkSnapshot = await transaction.get(orderingLinkRef);
+const orderingLink = orderingLinkSnapshot.data();
+
+const submittedTokenHash = createHash("sha256")
+  .update(input.orderingToken)
+  .digest("hex");
+
+if (
+  orderingLink?.active !== true ||
+  typeof orderingLink.tokenHash !== "string" ||
+  submittedTokenHash !== orderingLink.tokenHash
+) {
+  throw new OrderError(
+    "This ordering link is invalid or has expired.",
+    403
   );
 }
 
