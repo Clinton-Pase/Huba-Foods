@@ -15,21 +15,28 @@ export async function GET(request: Request) {
   const admin = await verifyAdmin(request);
 
   if (!admin) {
-    return NextResponse.json({ message: "Unauthorised." }, { status: 401 });
+    return NextResponse.json(
+      { message: "Unauthorised." },
+      { status: 401 }
+    );
   }
 
   try {
     const snapshot = await linkRef.get();
     const data = snapshot.data();
 
-    return NextResponse.json({
-      active: data?.active === true,
-      token: data?.active === true ? data.token : null,
-    }, {
-      headers: { "Cache-Control": "no-store" },
-    });
+    return NextResponse.json(
+      {
+        active: data?.active === true,
+        token: data?.active === true ? data.token : null,
+      },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
-    return NextResponse.json({ message: "Unable to load link." }, { status: 500 });
+    return NextResponse.json(
+      { message: "Unable to load link." },
+      { status: 500 }
+    );
   }
 }
 
@@ -37,7 +44,10 @@ export async function POST(request: Request) {
   const admin = await verifyAdmin(request);
 
   if (!admin) {
-    return NextResponse.json({ message: "Unauthorised." }, { status: 401 });
+    return NextResponse.json(
+      { message: "Unauthorised." },
+      { status: 401 }
+    );
   }
 
   try {
@@ -51,11 +61,15 @@ export async function POST(request: Request) {
       updatedAt: FieldValue.serverTimestamp(),
     });
 
-    return NextResponse.json({ status: "success", token }, {
-      headers: { "Cache-Control": "no-store" },
-    });
+    return NextResponse.json(
+      { status: "success", token },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
-    return NextResponse.json({ message: "Unable to generate link." }, { status: 500 });
+    return NextResponse.json(
+      { message: "Unable to generate link." },
+      { status: 500 }
+    );
   }
 }
 
@@ -63,19 +77,28 @@ export async function DELETE(request: Request) {
   const admin = await verifyAdmin(request);
 
   if (!admin) {
-    return NextResponse.json({ message: "Unauthorised." }, { status: 401 });
+    return NextResponse.json(
+      { message: "Unauthorised." },
+      { status: 401 }
+    );
   }
 
   try {
-    await linkRef.set({
-      active: false,
-      token: null,
-      tokenHash: null,
-      updatedAt: FieldValue.serverTimestamp(),
-    }, { merge: true });
+    await linkRef.set(
+      {
+        active: false,
+        token: null,
+        tokenHash: null,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
 
     return NextResponse.json({ status: "success" });
   } catch {
-    return NextResponse.json({ message: "Unable to deactivate link." }, { status: 500 });
+    return NextResponse.json(
+      { message: "Unable to deactivate link." },
+      { status: 500 }
+    );
   }
 }
