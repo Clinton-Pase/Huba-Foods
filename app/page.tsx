@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ShoppingBag, ArrowRight } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 
 import Header from "@/components/Header";
 
@@ -32,6 +33,12 @@ const categoryTitles: Record<Category, string> = {
 
 export default function Home() {
   const router = useRouter();
+const { settings, loading: settingsLoading } =
+  useBusinessSettings();
+
+const orderingEnabled =
+  !settingsLoading && settings.orderingEnabled;
+
   const [menu, setMenu] = useState<FoodItem[]>([]);
 const [loading, setLoading] = useState(true);
 const [menuError, setMenuError] = useState("");
@@ -238,6 +245,17 @@ function handleNavigation(item: NavItem) {
           <p className="mt-2 text-xs text-black/55 sm:text-sm">
             Freshly made. Worth the Krave.
           </p>
+
+          {!settingsLoading && !orderingEnabled && (
+  <div className="mx-auto mt-5 max-w-xl rounded-xl bg-primary/20 px-5 py-4">
+    <p className="font-semibold">
+      Ordering is currently closed.
+    </p>
+    <p className="mt-1 text-sm text-black/65">
+      Please check back later. You can still browse our menu.
+    </p>
+  </div>
+)}
         </section>
 
         {/* Cuisine filters */}
@@ -330,6 +348,7 @@ function handleNavigation(item: NavItem) {
         food={food}
         onAdd={addToCart}
         onSelect={setSelectedFood}
+        orderingEnabled={orderingEnabled}
       />
     ))}
 
@@ -396,6 +415,7 @@ function handleNavigation(item: NavItem) {
           key={selectedFood.id}
           food={selectedFood}
           onClose={() => setSelectedFood(null)}
+          orderingEnabled={orderingEnabled}
           onAdd={addToCart}
         />
       )}

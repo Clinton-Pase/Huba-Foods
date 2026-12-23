@@ -107,6 +107,24 @@ export async function createOrder(input: OrderInput): Promise<Order> {
       return existingOrder.data() as Order;
     }
 
+    // Respect the admin's ordering availability setting.
+
+const settingsRef = adminDb
+  .collection("settings")
+  .doc("business");
+
+const settingsSnapshot = await transaction.get(settingsRef);
+
+const orderingEnabled =
+  settingsSnapshot.data()?.orderingEnabled ?? true;
+
+if (orderingEnabled !== true) {
+  throw new OrderError(
+    "Online ordering is currently closed. Please check back later.",
+    503
+  );
+}
+
     // Retrieve authoritative product information.
     const productRefs = input.items.map((item) =>
       adminDb.collection("products").doc(item.id)

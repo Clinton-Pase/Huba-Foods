@@ -38,19 +38,24 @@ function formatMoney(amount: number) {
   return `₦${amount.toLocaleString("en-NG")}`;
 }
 
+
 function getWhatsAppUrl(order: Order) {
   const phone = order.phone.replace(/\D/g, "");
 
   const internationalPhone = phone.startsWith("0")
     ? `234${phone.slice(1)}`
-    : phone.startsWith("234")
-      ? phone
-      : phone;
+    : phone;
 
-  const message = `Hello ${order.fullName}, this is Koba Krave regarding your order ${order.reference}.`;
+  const message = [
+    `Hello ${order.fullName},`,
+    `This is Koba Krave regarding your order ${order.reference}.`,
+    `Current order status: ${orderStatusLabels[order.status]}.`,
+    "Please let us know if you have any questions.",
+  ].join("\n\n");
 
   return `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`;
 }
+
 
 export default function AdminOrderDetails({
   orderId,

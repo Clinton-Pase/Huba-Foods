@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -13,16 +14,20 @@ import type { FoodItem } from "@/types";
 interface FoodDetailsProps {
   food: FoodItem;
   onClose: () => void;
-  onAdd: (food: FoodItem, quantity: number) => void;
+  onAdd: (food: FoodItem, quantity?: number) => void;
+  orderingEnabled?: boolean;
 }
 
 export default function FoodDetails({
   food,
   onClose,
   onAdd,
+  orderingEnabled = true,
 }: FoodDetailsProps) {
   const [quantity, setQuantity] = useState(1);
   const [imageError, setImageError] = useState(false);
+
+  const canOrder = food.available && orderingEnabled;
 
   return (
     <div
@@ -32,8 +37,6 @@ export default function FoodDetails({
       className="fixed inset-0 z-[80] overflow-y-auto bg-background"
     >
       <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
-
-        {/* Back button */}
         <div className="px-5 pt-6">
           <button
             type="button"
@@ -45,7 +48,6 @@ export default function FoodDetails({
           </button>
         </div>
 
-        {/* Product image */}
         <div className="relative mx-auto flex aspect-square w-full max-w-[380px] items-center justify-center">
           {food.image && !imageError ? (
             <Image
@@ -65,16 +67,13 @@ export default function FoodDetails({
           )}
         </div>
 
-        {/* Product name */}
         <div className="px-6 pb-6">
           <h2 className="text-4xl font-bold tracking-tight">
             {food.name}
           </h2>
         </div>
 
-        {/* Information panel */}
         <div className="flex flex-1 flex-col rounded-t-3xl bg-primary p-6">
-
           <div className="flex gap-3 border-b border-black/15 pb-4 text-sm font-medium">
             <span>
               {food.category === "daily"
@@ -94,6 +93,12 @@ export default function FoodDetails({
               ? "Freshly prepared for the scheduled menu date."
               : "Prepared in advance for your preferred delivery date."}
           </p>
+
+          {!orderingEnabled && (
+            <p className="mt-4 rounded-xl bg-black/10 px-4 py-3 text-sm font-medium">
+              Ordering is currently closed. Please check back later.
+            </p>
+          )}
 
           <div className="mt-auto pt-8">
             <p className="mb-5 text-right text-4xl font-extrabold">
@@ -130,18 +135,21 @@ export default function FoodDetails({
 
               <button
                 type="button"
-                disabled={!food.available}
+                disabled={!canOrder}
                 onClick={() => {
                   onAdd(food, quantity);
                   onClose();
                 }}
                 className="flex-1 rounded-full bg-black px-5 py-4 font-semibold text-white disabled:opacity-40"
               >
-                {food.available ? "Add to bag" : "Sold out"}
+                {!food.available
+                  ? "Sold out"
+                  : !orderingEnabled
+                    ? "Ordering closed"
+                    : "Add to bag"}
               </button>
             </div>
           </div>
-
         </div>
       </div>
     </div>

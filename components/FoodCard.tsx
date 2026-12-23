@@ -9,19 +9,19 @@ interface FoodCardProps {
   food: FoodItem;
   onAdd: (food: FoodItem) => void;
   onSelect: (food: FoodItem) => void;
+  orderingEnabled?: boolean;
 }
 
 export default function FoodCard({
   food,
   onAdd,
   onSelect,
+  orderingEnabled = true,
 }: FoodCardProps) {
   const [imageError, setImageError] = useState(false);
 
   return (
     <article className="group min-w-0">
-
-      {/* Food image */}
       <button
         type="button"
         onClick={() => onSelect(food)}
@@ -61,7 +61,6 @@ export default function FoodCard({
         </div>
       </button>
 
-      {/* Food details */}
       <div className="pt-3">
         <button
           type="button"
@@ -80,7 +79,7 @@ export default function FoodCard({
         <div className="mt-3 flex items-center justify-between">
           <button
             type="button"
-            disabled={!food.available}
+            disabled={!food.available || !orderingEnabled}
             onClick={() => onAdd(food)}
             aria-label={`Add ${food.name} to bag`}
             className="flex size-8 items-center justify-center rounded-full border border-black/20 transition hover:bg-primary disabled:opacity-30"
@@ -98,7 +97,6 @@ export default function FoodCard({
           </button>
         </div>
       </div>
-
     </article>
   );
 }
