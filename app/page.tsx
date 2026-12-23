@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -6,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 
 import Header from "@/components/Header";
-
 import CategoryNav, {
   type Category,
 } from "@/components/CategoryNav";
@@ -17,7 +17,6 @@ import BottomNav, {
 
 import FoodCard from "@/components/FoodCard";
 import FoodDetails from "@/components/FoodDetails";
-
 
 import { useCart } from "@/context/CartContext";
 import type { FoodItem } from "@/types";
@@ -34,126 +33,22 @@ const categoryTitles: Record<Category, string> = {
 
 export default function Home() {
   const router = useRouter();
-const { settings, loading: settingsLoading } =
-  useBusinessSettings();
 
-const orderingEnabled =
-  !settingsLoading && settings.orderingEnabled;
+  const { settings, loading: settingsLoading } =
+    useBusinessSettings();
+
+  const orderingEnabled =
+    !settingsLoading && settings.orderingEnabled;
 
   const [menu, setMenu] = useState<FoodItem[]>([]);
-const [loading, setLoading] = useState(true);
-const [menuError, setMenuError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [menuError, setMenuError] = useState("");
 
-const [validOrderingLink, setValidOrderingLink] = useState(false);
-const [checkingOrderingLink, setCheckingOrderingLink] = useState(true);
+  const [validOrderingLink, setValidOrderingLink] =
+    useState(false);
 
-useEffect(() => {
-  let active = true;
-
-  async function validateOrderingAccess() {
-    const token = sessionStorage.getItem(
-      "koba-krave-ordering-token"
-    );
-
-    if (!token) {
-      if (active) {
-        setValidOrderingLink(false);
-        setCheckingOrderingLink(false);
-      }
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `/api/ordering-link/validate?token=${encodeURIComponent(token)}`,
-        { cache: "no-store" }
-      );
-
-      const data = await response.json();
-
-      if (!active) return;
-
-      if (data.valid === true) {
-        setValidOrderingLink(true);
-      } else {
-        sessionStorage.removeItem("koba-krave-ordering-token");
-        setValidOrderingLink(false);
-      }
-    } catch {
-      if (active) setValidOrderingLink(false);
-    } finally {
-      if (active) setCheckingOrderingLink(false);
-    }
-  }
-
-  void validateOrderingAccess();
-
-  return () => {
-    active = false;
-  };
-}, []);
-
-useEffect(() => {
-  const controller = new AbortController();
-  let active = true;
-
-  const timeout = setTimeout(() => {
-    controller.abort();
-  }, 60000);
-
-  async function loadProducts() {
-    try {
-      setLoading(true);
-      setMenuError("");
-
-      const response = await fetch("/api/daily-menu", {
-        cache: "no-store",
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        throw new Error(`API error: ${response.status}`);
-      }
-
-      const data = await response.json();
-
-      if (!Array.isArray(data.products)) {
-        throw new Error("Invalid products response");
-      }
-
-      if (active) {
-        setMenu(data.products);
-        console.log("Menu loaded:", data.products.length);
-      }
-
-    } catch (error) {
-      if (!active) return;
-
-      console.error("Menu loading failed:", error);
-
-      setMenuError(
-        "Unable to load the menu. Please try again."
-      );
-
-    } finally {
-      clearTimeout(timeout);
-
-      if (active) {
-        setLoading(false);
-      }
-    }
-  }
-
-  loadProducts();
-
-  return () => {
-    active = false;
-    clearTimeout(timeout);
-    controller.abort();
-  };
-}, []);
-
-
+  const [checkingOrderingLink, setCheckingOrderingLink] =
+    useState(true);
 
   const {
     cartCount,
@@ -172,6 +67,113 @@ useEffect(() => {
   const [selectedFood, setSelectedFood] =
     useState<FoodItem | null>(null);
 
+  // Validate customer ordering access
+  useEffect(() => {
+    let active = true;
+
+    async function validateOrderingAccess() {
+      const token = sessionStorage.getItem(
+        "koba-krave-ordering-token"
+      );
+
+      if (!token) {
+        if (active) {
+          setValidOrderingLink(false);
+          setCheckingOrderingLink(false);
+        }
+        return;
+      }
+
+      try {
+        const response = await fetch(
+          `/api/ordering-link/validate?token=${encodeURIComponent(token)}`,
+          { cache: "no-store" }
+        );
+
+        const data = await response.json();
+
+        if (!active) return;
+
+        if (data.valid === true) {
+          setValidOrderingLink(true);
+        } else {
+          sessionStorage.removeItem(
+            "koba-krave-ordering-token"
+          );
+          setValidOrderingLink(false);
+        }
+      } catch {
+        if (active) setValidOrderingLink(false);
+      } finally {
+        if (active) setCheckingOrderingLink(false);
+      }
+    }
+
+    void validateOrderingAccess();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load menu
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    const timeout = setTimeout(() => {
+      controller.abort();
+    }, 60000);
+
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setMenuError("");
+
+        const response = await fetch("/api/daily-menu", {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`API error: ${response.status}`);
+        }
+
+        const data = await response.json();
+
+        if (!Array.isArray(data.products)) {
+          throw new Error("Invalid products response");
+        }
+
+        if (active) {
+          setMenu(data.products);
+        }
+      } catch (error) {
+        if (!active) return;
+
+        console.error("Menu loading failed:", error);
+
+        setMenuError(
+          "Unable to load the menu. Please try again."
+        );
+      } finally {
+        clearTimeout(timeout);
+
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    void loadProducts();
+
+    return () => {
+      active = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, []);
+
   // Handle navigation from other pages
   useEffect(() => {
     const params = new URLSearchParams(
@@ -186,10 +188,7 @@ useEffect(() => {
       setCartOpen(true);
     }
 
-    if (
-      params.has("category") ||
-      params.has("bag")
-    ) {
+    if (params.has("category") || params.has("bag")) {
       window.history.replaceState(null, "", "/");
     }
   }, [setCartOpen]);
@@ -220,75 +219,87 @@ useEffect(() => {
     };
   }, [selectedFood]);
 
-const filteredMenu = menu.filter((food) => {
-  const matchesCategory =
-    category === "daily"
-      ? food.category === "daily"
-      : category === "custom"
-        ? food.category === "bulk"
-        : food.tags.includes(category);
+  // Filter products
+  const filteredMenu = menu.filter((food) => {
+    let matchesCategory = false;
 
-  const matchesFilter =
-    filter === "all" || food.cuisine === filter;
+    switch (category) {
+      case "daily":
+        matchesCategory = food.category === "daily";
+        break;
 
-  return matchesCategory && matchesFilter;
-});
+      case "custom":
+        matchesCategory = food.category === "bulk";
+        break;
 
-function handleNavigation(item: NavItem) {
-  switch (item) {
-    case "menu":
-      setCategory("daily");
-      setFilter("all");
+      case "rice":
+      case "oriental":
+      case "soups":
+        matchesCategory = food.tags?.includes(category) ?? false;
+        break;
+    }
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+    const matchesFilter =
+      filter === "all" || food.cuisine === filter;
 
-      break;
+    return matchesCategory && matchesFilter;
+  });
 
-    case "bulk":
-      setCategory("custom");
-      setFilter("all");
+  function handleNavigation(item: NavItem) {
+    switch (item) {
+      case "menu":
+        setCategory("daily");
+        setFilter("all");
 
-      window.scrollTo({
-        top: 0,
-        behavior: "smooth",
-      });
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth",
+        });
+        break;
 
-      break;
+      case "bulk":
+        setCategory("custom");
+        setFilter("all");
 
-    case "bag":
-      setCartOpen(true);
-      break;
+        window.scrollTo({
+          top: 0,
+          behavior: "smooth",
+        });
+        break;
 
-    case "orders":
-      router.push("/order");
-      break;
+      case "bag":
+        setCartOpen(true);
+        break;
+
+      case "orders":
+        router.push("/order");
+        break;
+    }
   }
-}
 
-if (checkingOrderingLink) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center">
-      <div className="size-9 animate-spin rounded-full border-2 border-black/10 border-t-primary" />
-    </main>
-  );
-}
+  if (checkingOrderingLink) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center">
+        <div className="size-9 animate-spin rounded-full border-2 border-black/10 border-t-primary" />
+      </main>
+    );
+  }
 
-if (!validOrderingLink) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center px-6 text-center">
-      <div>
-        <h1 className="text-3xl font-bold">Welcome to Koba Krave</h1>
-        <p className="mt-3 text-black/55">
-          Please use the customer ordering link shared by Koba Krave to place an order.
-        </p>
-      </div>
-    </main>
-  );
-}
+  if (!validOrderingLink) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center px-6 text-center">
+        <div>
+          <h1 className="text-3xl font-bold">
+            Welcome to Koba Krave
+          </h1>
 
+          <p className="mt-3 text-black/55">
+            Please use the customer ordering link shared by Koba Krave to place an order.
+          </p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <>
@@ -305,10 +316,10 @@ if (!validOrderingLink) {
         }}
       />
 
-      <main className="mx-auto max-w-[1240px] px-5 pb-44 lg:px-12">
+      <main className="mx-auto max-w-[1240px] px-4 pb-44 sm:px-6 lg:px-12">
 
         {/* Menu title */}
-        <section className="pb-5 pt-8 text-center sm:pt-12">
+        <section className="pb-6 pt-8 text-center sm:pt-12">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">
             {categoryTitles[category]}
           </h1>
@@ -318,19 +329,20 @@ if (!validOrderingLink) {
           </p>
 
           {!settingsLoading && !orderingEnabled && (
-  <div className="mx-auto mt-5 max-w-xl rounded-xl bg-primary/20 px-5 py-4">
-    <p className="font-semibold">
-      Ordering is currently closed.
-    </p>
-    <p className="mt-1 text-sm text-black/65">
-      Please check back later. You can still browse our menu.
-    </p>
-  </div>
-)}
+            <div className="mx-auto mt-5 max-w-xl rounded-xl bg-primary/20 px-5 py-4">
+              <p className="font-semibold">
+                Ordering is currently closed.
+              </p>
+
+              <p className="mt-1 text-sm text-black/65">
+                Please check back later. You can still browse our menu.
+              </p>
+            </div>
+          )}
         </section>
 
         {/* Cuisine filters */}
-        <div className="mb-7 flex items-center justify-center gap-7">
+        <div className="mb-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
           {[
             { id: "all", name: "All meals" },
             { id: "local", name: "Local" },
@@ -355,80 +367,45 @@ if (!validOrderingLink) {
         </div>
 
         {/* Food catalogue */}
-     {/* Food catalogue */}
+        {loading ? (
+          <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
+            {Array.from({ length: 8 }).map((_, index) => (
+              <div
+                key={index}
+                className="animate-pulse"
+              >
+                <div className="aspect-square rounded-lg bg-black/5" />
 
-{loading ? (
-  <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7">
+                <div className="mt-4 h-5 w-3/4 rounded bg-black/10" />
 
-    {Array.from({ length: 4 }).map((_, index) => (
-      <div
-        key={index}
-        className="animate-pulse"
-      >
-        <div className="aspect-square rounded-lg bg-black/5" />
+                <div className="mt-3 h-3 w-full rounded bg-black/5" />
 
-        <div className="mt-4 h-5 w-3/4 rounded bg-black/10" />
+                <div className="mt-2 h-3 w-1/2 rounded bg-black/5" />
 
-        <div className="mt-3 h-3 w-full rounded bg-black/5" />
+                <div className="mt-4 size-9 rounded-full bg-black/5" />
+              </div>
+            ))}
+          </section>
+        ) : menuError ? (
+          <section className="py-20 text-center">
+            <h2 className="text-xl font-semibold">
+              Something went wrong.
+            </h2>
 
-        <div className="mt-2 h-3 w-1/2 rounded bg-black/5" />
+            <p className="mt-3 text-sm text-black/50">
+              {menuError}
+            </p>
 
-        <div className="mt-4 size-9 rounded-full bg-black/5" />
-      </div>
-    ))}
-
-  </section>
-) : menuError ? (
-  <section className="py-20 text-center">
-
-    <h2 className="text-xl font-semibold">
-      Something went wrong.
-    </h2>
-
-    <p className="mt-3 text-sm text-black/50">
-      {menuError}
-    </p>
-
-    <button
-      type="button"
-      onClick={() => window.location.reload()}
-      className="mt-6 rounded-full bg-primary px-7 py-3 text-sm font-semibold"
-    >
-      Try again
-    </button>
-
-  </section>
-) : filteredMenu.length === 0 ? (
-  <div className="py-20 text-center">
-
-    <p className="text-lg font-semibold">
-      Nothing on this menu yet.
-    </p>
-
-    <p className="mt-2 text-sm text-black/50">
-      Explore another category.
-    </p>
-
-  </div>
-) : (
-  <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
-
-    {filteredMenu.map((food) => (
-      <FoodCard
-        key={food.id}
-        food={food}
-        onAdd={addToCart}
-        onSelect={setSelectedFood}
-      orderingEnabled={orderingEnabled && validOrderingLink && !checkingOrderingLink}
-      />
-    ))}
-
-  </section>
-)}
-
-        {/* Empty category */}
-        {filteredMenu.length === 0 && (
-          <div className="py-20 text-center">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-6 rounded-full bg-primary px-7 py-3 text-sm font-semibold"
+            >
+              Try again
+            </button>
+          </section>
+        ) : filteredMenu.length === 0 ? (
+          <section className="py-20 text-center">
             <p className="text-lg font-semibold">
               Nothing on this menu yet.
             </p>
@@ -436,9 +413,24 @@ if (!validOrderingLink) {
             <p className="mt-2 text-sm text-black/50">
               Explore another category.
             </p>
-          </div>
+          </section>
+        ) : (
+          <section className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-7 lg:gap-y-10">
+            {filteredMenu.map((food) => (
+              <FoodCard
+                key={food.id}
+                food={food}
+                onAdd={addToCart}
+                onSelect={setSelectedFood}
+                orderingEnabled={
+                  orderingEnabled &&
+                  validOrderingLink &&
+                  !checkingOrderingLink
+                }
+              />
+            ))}
+          </section>
         )}
-
       </main>
 
       {/* Bottom navigation */}
@@ -455,13 +447,11 @@ if (!validOrderingLink) {
       {/* Floating cart */}
       {cartCount > 0 && !cartOpen && !selectedFood && (
         <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-40 p-4">
-
           <button
             type="button"
             onClick={() => setCartOpen(true)}
             className="mx-auto flex w-full max-w-xl items-center justify-between rounded-full bg-black px-6 py-4 text-white shadow-xl"
           >
-
             <span className="flex items-center gap-3">
               <ShoppingBag size={20} />
 
@@ -474,9 +464,7 @@ if (!validOrderingLink) {
               ₦{cartTotal.toLocaleString("en-NG")}
               <ArrowRight size={19} />
             </span>
-
           </button>
-
         </div>
       )}
 
@@ -486,7 +474,11 @@ if (!validOrderingLink) {
           key={selectedFood.id}
           food={selectedFood}
           onClose={() => setSelectedFood(null)}
-          orderingEnabled={orderingEnabled && validOrderingLink && !checkingOrderingLink}
+          orderingEnabled={
+            orderingEnabled &&
+            validOrderingLink &&
+            !checkingOrderingLink
+          }
           onAdd={addToCart}
         />
       )}
