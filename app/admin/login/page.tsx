@@ -61,7 +61,8 @@ export default function AdminLoginPage() {
 
       router.replace("/admin");
 
-    } catch {
+   } catch (error) {
+  console.error("Admin login error:", error);
       await signOut(auth).catch(() => undefined);
 
       setError(
