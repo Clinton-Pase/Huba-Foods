@@ -27,7 +27,8 @@ export async function verifyAdmin(request: Request) {
     }
 
     return decoded;
-  } catch {
-    return null;
-  }
+} catch (error) {
+  console.error("Admin token verification failed:", error);
+  return null;
+}
 }
