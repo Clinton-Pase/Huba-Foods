@@ -49,7 +49,7 @@ useEffect(() => {
       setLoading(true);
       setMenuError("");
 
-      const response = await fetch("/api/products", {
+      const response = await fetch("/api/daily-menu", {
         cache: "no-store",
         signal: controller.signal,
       });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -59,8 +59,11 @@ export default function CheckoutPage() {
   );
 
   const mixedOrder = hasDaily && hasBulk;
+const [tomorrow, setTomorrow] = useState("");
 
-  const tomorrow = getDateAfter(1);
+useEffect(() => {
+  setTomorrow(getDateAfter(1));
+}, []);
 
   function updateDetails<K extends keyof CheckoutDetails>(
     key: K,
@@ -103,6 +106,11 @@ export default function CheckoutPage() {
       setError("Please enter your delivery address.");
       return;
     }
+
+    if (!tomorrow) {
+  setError("Please wait while checkout loads.");
+  return;
+}
 
     const selectedDate = hasDaily
       ? tomorrow

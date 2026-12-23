@@ -9,7 +9,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 
-import { business } from "@/data/business";
+import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 
 import type { Order } from "@/types";
 
@@ -17,6 +17,7 @@ interface OrderPaymentProps {
   order: Order;
   onUpdated: (order: Order) => void;
 }
+
 
 export default function OrderPayment({
   order,
@@ -27,13 +28,13 @@ export default function OrderPayment({
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const { settings } = useBusinessSettings();
 
-  const bankConfigured = Boolean(
-    business.bank.bankName &&
-    business.bank.accountName &&
-    /^\d{10}$/.test(business.bank.accountNumber)
-  );
-
+const bankConfigured = Boolean(
+  settings.bank.bankName &&
+  settings.bank.accountName &&
+  /^\d{10}$/.test(settings.bank.accountNumber)
+);
   const total = order.totalPayable;
 
   const amountReady =
@@ -51,7 +52,7 @@ export default function OrderPayment({
   async function copyAccountNumber() {
     try {
       await navigator.clipboard.writeText(
-        business.bank.accountNumber
+        settings.bank.accountNumber
       );
 
       setCopied(true);
@@ -188,7 +189,7 @@ export default function OrderPayment({
                   </p>
 
                   <p className="mt-1 font-semibold">
-                    {business.bank.bankName}
+                    {settings.bank.bankName}
                   </p>
                 </div>
 
@@ -198,7 +199,7 @@ export default function OrderPayment({
                   </p>
 
                   <p className="mt-1 font-semibold">
-                    {business.bank.accountName}
+                    {settings.bank.accountName}
                   </p>
                 </div>
 
@@ -210,7 +211,7 @@ export default function OrderPayment({
                   <div className="mt-2 flex items-center justify-between gap-3">
 
                     <p className="text-xl font-bold tracking-wide">
-                      {business.bank.accountNumber}
+                      {settings.bank.accountNumber}
                     </p>
 
                     <button

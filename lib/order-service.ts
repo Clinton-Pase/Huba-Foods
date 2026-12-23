@@ -1,3 +1,4 @@
+
 import "server-only";
 
 import { randomUUID } from "node:crypto";
@@ -14,23 +15,13 @@ import type {
 
 export const orderSchema = z.object({
   requestId: z.uuid(),
-
   fullName: z.string().trim().min(2).max(100),
-
-  phone: z.string().regex(
-    /^(?:\+234|234|0)[789][01]\d{8}$/
-  ),
-
+  phone: z.string().regex(/^(?:\+234|234|0)[789][01]\d{8}$/),
   fulfilment: z.enum(["delivery", "pickup"]),
-
   address: z.string().trim().max(500),
-
   deliveryDate: z.iso.date(),
-
   notes: z.string().trim().max(500),
-
   senderName: z.string().trim().max(100).default(""),
-
   items: z.array(
     z.object({
       id: z.string().regex(/^[a-zA-Z0-9_-]+$/).max(100),
@@ -52,31 +43,50 @@ export class OrderError extends Error {
   }
 }
 
-function getTomorrow() {
-  const lagosDate = new Intl.DateTimeFormat("en-CA", {
+function getLagosDate() {
+  return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Lagos",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
 
-  const date = new Date(`${lagosDate}T12:00:00Z`);
-
+function getTomorrow() {
+  const date = new Date(`${getLagosDate()}T12:00:00Z`);
   date.setUTCDate(date.getUTCDate() + 1);
-
   return date.toISOString().slice(0, 10);
 }
 
-export async function createOrder(
-  input: OrderInput
-): Promise<Order> {
-  if (
-    input.fulfilment === "delivery" &&
-    !input.address
-  ) {
-    throw new OrderError(
-      "Please provide a delivery address."
-    );
+function isPastClosingTime(closingTime: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Lagos",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date());
+
+  const hour = Number(
+    parts.find((part) => part.type === "hour")?.value
+  );
+
+  const minute = Number(
+    parts.find((part) => part.type === "minute")?.value
+  );
+
+  const [closingHour, closingMinute] = closingTime
+    .split(":")
+    .map(Number);
+
+  return (
+    hour * 60 + minute >=
+    closingHour * 60 + closingMinute
+  );
+}
+
+export async function createOrder(input: OrderInput): Promise<Order> {
+  if (input.fulfilment === "delivery" && !input.address) {
+    throw new OrderError("Please provide a delivery address.");
   }
 
   const ids = input.items.map((item) => item.id);
@@ -90,8 +100,7 @@ export async function createOrder(
     .doc(input.requestId);
 
   return adminDb.runTransaction(async (transaction) => {
-    // Prevent duplicate submissions.
-
+    // Prevent duplicate submissions and duplicate capacity counting.
     const existingOrder = await transaction.get(orderRef);
 
     if (existingOrder.exists) {
@@ -99,14 +108,11 @@ export async function createOrder(
     }
 
     // Retrieve authoritative product information.
-
     const productRefs = input.items.map((item) =>
       adminDb.collection("products").doc(item.id)
     );
 
-    const snapshots = await transaction.getAll(
-      ...productRefs
-    );
+    const snapshots = await transaction.getAll(...productRefs);
 
     const items: CartItem[] = [];
 
@@ -193,6 +199,112 @@ export async function createOrder(
       );
     }
 
+    // Validate and reserve daily-menu portions transactionally.
+    let menuRef:
+      | FirebaseFirestore.DocumentReference
+      | null = null;
+
+    let updatedOrderedQuantity = 0;
+
+    if (hasDaily) {
+      menuRef = adminDb
+        .collection("dailyMenus")
+        .doc(tomorrow);
+
+      const menuSnapshot = await transaction.get(menuRef);
+
+      if (!menuSnapshot.exists) {
+        throw new OrderError(
+          "Tomorrow's daily menu is not available.",
+          409
+        );
+      }
+
+      const menu = menuSnapshot.data();
+
+      if (menu?.published !== true) {
+        throw new OrderError(
+          "Tomorrow's daily menu has not been published.",
+          409
+        );
+      }
+
+      if (menu.closed === true) {
+        throw new OrderError(
+          "Orders for tomorrow's menu are closed.",
+          409
+        );
+      }
+
+      if (
+        typeof menu.closingTime !== "string" ||
+        !/^([01]\d|2[0-3]):[0-5]\d$/.test(menu.closingTime)
+      ) {
+        throw new OrderError(
+          "The daily menu ordering time is not configured.",
+          409
+        );
+      }
+
+      if (isPastClosingTime(menu.closingTime)) {
+        throw new OrderError(
+          "The closing time for tomorrow's menu has passed.",
+          409
+        );
+      }
+
+      const menuProductIds: string[] = Array.isArray(
+        menu.productIds
+      )
+        ? menu.productIds
+        : [];
+
+      const selectedDailyIds = items
+        .filter((item) => item.category === "daily")
+        .map((item) => item.id);
+
+      if (
+        selectedDailyIds.some(
+          (id) => !menuProductIds.includes(id)
+        )
+      ) {
+        throw new OrderError(
+          "One of your selected meals is no longer on tomorrow's menu.",
+          409
+        );
+      }
+
+      const capacity = menu.capacity;
+      const orderedQuantity = menu.orderedQuantity ?? 0;
+
+      if (
+        !Number.isSafeInteger(capacity) ||
+        capacity < 1 ||
+        !Number.isSafeInteger(orderedQuantity) ||
+        orderedQuantity < 0
+      ) {
+        throw new OrderError(
+          "The daily menu capacity is not configured correctly.",
+          409
+        );
+      }
+
+      const requestedQuantity = items.reduce(
+        (total, item) => total + item.quantity,
+        0
+      );
+
+      updatedOrderedQuantity =
+        orderedQuantity + requestedQuantity;
+
+      if (updatedOrderedQuantity > capacity) {
+        throw new OrderError(
+          `Only ${Math.max(0, capacity - orderedQuantity)} portions remain for tomorrow.`,
+          409
+        );
+      }
+    }
+
     const subtotal = items.reduce(
       (total, item) =>
         total + item.price * item.quantity,
@@ -224,45 +336,43 @@ export async function createOrder(
 
     const order: Order = {
       id: input.requestId,
-
       reference: `KK-${randomUUID()
         .replaceAll("-", "")
         .slice(0, 12)
         .toUpperCase()}`,
-
       fullName: input.fullName,
       phone: input.phone,
-
       fulfilment: input.fulfilment,
-
       address:
         input.fulfilment === "delivery"
           ? input.address
           : "",
-
       deliveryDate: input.deliveryDate,
       notes: input.notes,
-
       items,
       subtotal,
       requiresConfirmation,
-
       senderName: requiresConfirmation
         ? ""
         : input.senderName,
-
       paymentStatus: requiresConfirmation
         ? "unpaid"
         : "pending_verification",
-
       status: requiresConfirmation
         ? "awaiting_confirmation"
         : "payment_under_review",
-
       createdAt: new Date().toISOString(),
     };
 
+    // All transaction reads are complete before writes.
     transaction.create(orderRef, order);
+
+    if (menuRef) {
+      transaction.update(menuRef, {
+        orderedQuantity: updatedOrderedQuantity,
+        updatedAt: new Date().toISOString(),
+      });
+    }
 
     return order;
   });

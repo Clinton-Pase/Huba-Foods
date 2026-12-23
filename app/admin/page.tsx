@@ -18,6 +18,7 @@ import {
   RefreshCw,
   LayoutDashboard,
   Package,
+  ChefHat,Settings,
 } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
@@ -299,6 +300,29 @@ export default function AdminPage() {
             <Package size={17} />
             Products
           </Link>
+          
+          <Link
+  href="/admin/settings"
+  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition hover:bg-muted"
+>
+  <Settings size={17} />
+  Settings
+</Link>
+           <Link
+            href="/admin/menu"
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition hover:bg-muted"
+          >
+            <Package size={17} />
+          Daily Menu
+          </Link>
+
+<Link
+  href="/admin/kitchen"
+  className="flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition hover:bg-muted"
+>
+  <ChefHat size={17} />
+  Kitchen
+</Link>
 
         </nav>
 

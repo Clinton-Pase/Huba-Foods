@@ -65,3 +65,15 @@ updatedAt?: string;
 updatedBy?: string;
 paymentVerifiedAt?: string;
 }
+export interface BusinessSettings {
+  bank: {
+    bankName: string;
+    accountName: string;
+    accountNumber: string;
+  };
+  whatsapp: string;
+  location: string;
+  pickupInstructions: string;
+  orderingEnabled: boolean;
+  updatedAt?: string;
+}

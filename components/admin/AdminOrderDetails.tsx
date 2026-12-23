@@ -8,6 +8,7 @@ import {
   MapPin,
   CalendarDays,
   ArrowRight,
+  MessageCircle,
 } from "lucide-react";
 
 import { auth } from "@/lib/firebase";
@@ -35,6 +36,20 @@ type Action =
 
 function formatMoney(amount: number) {
   return `₦${amount.toLocaleString("en-NG")}`;
+}
+
+function getWhatsAppUrl(order: Order) {
+  const phone = order.phone.replace(/\D/g, "");
+
+  const internationalPhone = phone.startsWith("0")
+    ? `234${phone.slice(1)}`
+    : phone.startsWith("234")
+      ? phone
+      : phone;
+
+  const message = `Hello ${order.fullName}, this is Koba Krave regarding your order ${order.reference}.`;
+
+  return `https://wa.me/${internationalPhone}?text=${encodeURIComponent(message)}`;
 }
 
 export default function AdminOrderDetails({
@@ -302,6 +317,8 @@ export default function AdminOrderDetails({
                   {order.fullName}
                 </p>
 
+                
+
                 <a
                   href={`tel:${order.phone}`}
                   className="flex items-center gap-3 text-sm"
@@ -309,6 +326,16 @@ export default function AdminOrderDetails({
                   <Phone size={17} />
                   {order.phone}
                 </a>
+
+                <a
+  href={getWhatsAppUrl(order)}
+  target="_blank"
+  rel="noopener noreferrer"
+  className="inline-flex items-center gap-2 rounded-full bg-green-50 px-4 py-2.5 text-sm font-semibold text-green-700 transition hover:bg-green-100"
+>
+  <MessageCircle size={17} />
+  WhatsApp customer
+</a>
 
                 <div className="flex items-start gap-3 text-sm">
                   <MapPin size={17} className="shrink-0" />

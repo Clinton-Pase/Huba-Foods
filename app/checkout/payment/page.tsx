@@ -16,7 +16,7 @@ import {
 
 import Header from "@/components/Header";
 import { useCart } from "@/context/CartContext";
-import { business } from "@/data/business";
+import { useBusinessSettings } from "@/hooks/useBusinessSettings";
 
 import { saveOrder } from "@/lib/orders";
 
@@ -44,12 +44,13 @@ export default function PaymentPage() {
   const [error, setError] = useState("");
 
   const submissionLock = useRef(false);
+  const { settings } = useBusinessSettings();
 
-  const bankConfigured = Boolean(
-    business.bank.bankName &&
-    business.bank.accountName &&
-    /^\d{10}$/.test(business.bank.accountNumber)
-  );
+const bankConfigured = Boolean(
+  settings.bank.bankName &&
+  settings.bank.accountName &&
+  /^\d{10}$/.test(settings.bank.accountNumber)
+);
 
   useEffect(() => {
     try {
@@ -74,7 +75,7 @@ export default function PaymentPage() {
   async function copyAccountNumber() {
     try {
       await navigator.clipboard.writeText(
-        business.bank.accountNumber
+        settings.bank.accountNumber
       );
 
       setCopied(true);
@@ -337,7 +338,7 @@ async function submitOrder() {
                         </p>
 
                         <p className="mt-1 font-semibold">
-                          {business.bank.bankName}
+                          {settings.bank.bankName}
                         </p>
                       </div>
 
@@ -347,7 +348,7 @@ async function submitOrder() {
                         </p>
 
                         <p className="mt-1 font-semibold">
-                          {business.bank.accountName}
+                          {settings.bank.accountName}
                         </p>
                       </div>
 
@@ -359,7 +360,7 @@ async function submitOrder() {
                         <div className="mt-2 flex items-center justify-between gap-3">
 
                           <p className="text-2xl font-bold tracking-wider">
-                            {business.bank.accountNumber}
+                            {settings.bank.accountNumber}
                           </p>
 
                           <button
